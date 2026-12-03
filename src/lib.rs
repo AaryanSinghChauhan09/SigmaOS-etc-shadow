@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! SigmaOS-etc-shadow: etc shadow component model.
 //!
 //! Real implementation: shadows, events, validation, deterministic storage.

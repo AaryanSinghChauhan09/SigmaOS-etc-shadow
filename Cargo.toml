@@ -8,3 +8,6 @@ description = "SigmaOS etc-shadow component - user_management"
 [lib]
 name = "etc_shadow"
 path = "src/lib.rs"
+
+[dependencies]
+etc_passwd = { path = "../SigmaOS-etc-passwd", package = "SigmaOS-etc-passwd" }

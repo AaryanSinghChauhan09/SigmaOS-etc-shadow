@@ -3,5 +3,12 @@
 version = 4
 
 [[package]]
+name = "SigmaOS-etc-passwd"
+version = "0.1.0"
+
+[[package]]
 name = "SigmaOS-etc-shadow"
 version = "0.1.0"
+dependencies = [
+ "SigmaOS-etc-passwd",
+]

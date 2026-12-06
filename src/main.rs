@@ -1,164 +1,127 @@
-//! SigmaOS-etc-shadow — CLI over the persistent shadow store.
-//!
-//! Commands:
-//!   shadow add <id> <name> [kind] [detail]
-//!   shadow list
-//!   event add <id> <subject> [detail] [timestamp]
-//!   event list
-//!   stats
-//!
-//! Store location: `--store PATH`, `$SIGMAOS_ETC_SHADOW_STORE`, else
-//! `$XDG_STATE_HOME/sigmaos/etc-shadow.db`.
+//! sigmaos-etc-shadow — inspect and validate /etc/shadow and
+//! /etc/gshadow (Debian shadow password databases).
 
-use std::path::PathBuf;
-use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
+use etc_passwd::accounts as acct;
+use std::process::exit;
 
-use etc_shadow::{EtcShadow, Event, Shadow};
+const DEFAULT_SHADOW: &str = "/etc/shadow";
+const DEFAULT_GSHADOW: &str = "/etc/gshadow";
+const DEFAULT_PASSWD: &str = "/etc/passwd";
 
-fn fail(msg: impl std::fmt::Display) -> ExitCode {
-    eprintln!("sigmaos-etc-shadow: {msg}");
-    ExitCode::FAILURE
+fn opt_value(args: &[String], flag: &str, default: &str) -> String {
+    args.windows(2)
+        .find(|w| w[0] == flag)
+        .map(|w| w[1].clone())
+        .unwrap_or_else(|| default.to_string())
+}
+
+fn read(path: &str) -> Result<String, String> {
+    std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))
+}
+
+fn print_lines(lines: impl Iterator<Item = String>) {
+    use std::io::Write;
+    let mut out = std::io::BufWriter::new(std::io::stdout().lock());
+    for l in lines {
+        let _ = writeln!(out, "{l}");
+    }
 }
 
 fn usage() -> ! {
-    eprintln!(
-        "usage: sigmaos-etc-shadow [--store PATH] <command>\n\
-         \n\
-         commands:\n\
-         \x20 shadow add <id> <name> [kind] [detail]\n\
-         \x20 shadow list\n\
-         \x20 event add <id> <subject> [detail] [timestamp]\n\
-         \x20 event list\n\
-         \x20 stats"
-    );
-    std::process::exit(2);
+    eprintln!("usage: sigmaos-etc-shadow <command> [--shadow F] [--gshadow F] [--passwd F]");
+    eprintln!("commands:");
+    eprintln!("  list                      list shadow entries (hashes masked)");
+    eprintln!("  get <user>                show one shadow entry (hash masked)");
+    eprintln!("  gshadow                   list gshadow entries (hashes masked)");
+    eprintln!("  check                     consistency check vs /etc/passwd");
+    exit(2);
 }
 
-fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
-    let mut path = std::env::var("SIGMAOS_ETC_SHADOW_STORE")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| {
-            std::env::var("XDG_STATE_HOME")
-                .ok()
-                .map(|d| PathBuf::from(d).join("sigmaos/etc-shadow.db"))
-        })
-        .or_else(|| {
-            std::env::var("HOME")
-                .ok()
-                .map(|h| PathBuf::from(h).join(".local/state/sigmaos/etc-shadow.db"))
-        })
-        .unwrap_or_else(|| PathBuf::from("etc-shadow.db"));
-    let mut rest = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--store" {
-            match it.next() {
-                Some(p) => path = PathBuf::from(p),
-                None => return Err(fail("--store requires a path")),
-            }
-        } else {
-            rest.push(a.clone());
-        }
-    }
-    Ok((path, rest))
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
-}
-
-fn main() -> ExitCode {
+fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.iter().any(|a| a == "--help" || a == "-h") {
+    if args.is_empty() {
         usage();
     }
-    let (path, rest) = match store_path(&args) {
-        Ok(v) => v,
-        Err(code) => return code,
-    };
-    let mut store = match EtcShadow::load_from(&path) {
-        Ok(s) => s,
-        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
-    };
-    let (cmd, rest) = match rest.split_first() {
-        Some((c, sub)) => (c.as_str(), sub),
-        None => usage(),
-    };
-
-    let mut dirty = false;
-    match cmd {
-        "shadow" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, name) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(n)) => (i.clone(), n.clone()),
-                    _ => usage(),
-                };
-                let kind = rest.get(3).cloned().unwrap_or_else(|| "default".into());
-                let detail = rest.get(4).cloned().unwrap_or_default();
-                match store.add_shadow(Shadow {
-                    id,
-                    name,
-                    kind,
-                    detail,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+    let result: Result<(), String> = (|| {
+        match args[0].as_str() {
+            "list" => {
+                let file = opt_value(&args, "--shadow", DEFAULT_SHADOW);
+                let entries = acct::parse_shadow(&read(&file)?).map_err(|e| e.to_string())?;
+                print_lines(entries.iter().map(|e| {
+                    format!(
+                        "{}:{} lastchg={} min={} max={} warn={} inactive={} expire={}",
+                        e.name,
+                        e.masked_password(),
+                        e.last_change,
+                        e.min_days,
+                        e.max_days,
+                        e.warn_days,
+                        e.inactive_days,
+                        e.expire_date
+                    )
+                }));
+            }
+            "get" => {
+                let name = args.get(1).ok_or("usage: get <user>")?;
+                let file = opt_value(&args, "--shadow", DEFAULT_SHADOW);
+                let entries = acct::parse_shadow(&read(&file)?).map_err(|e| e.to_string())?;
+                match entries.iter().find(|e| e.name == *name) {
+                    Some(e) => println!(
+                        "{}",
+                        e.to_line().replacen(&e.password, &e.masked_password(), 1)
+                    ),
+                    None => return Err(format!("{name}: no such shadow entry")),
                 }
             }
-            Some("list") => {
-                for it in store.shadows() {
-                    println!("{}\t{}\t{}\t{}", it.id, it.name, it.kind, it.detail);
+            "gshadow" => {
+                let file = opt_value(&args, "--gshadow", DEFAULT_GSHADOW);
+                let entries = acct::parse_gshadow(&read(&file)?).map_err(|e| e.to_string())?;
+                print_lines(entries.iter().map(|e| {
+                    let mask = if e.password.is_empty()
+                        || matches!(e.password.as_str(), "!" | "*" | "x")
+                    {
+                        e.password.clone()
+                    } else {
+                        "********".to_string()
+                    };
+                    format!(
+                        "{}:{} admins=[{}] members=[{}]",
+                        e.name,
+                        mask,
+                        e.administrators.join(","),
+                        e.members.join(",")
+                    )
+                }));
+            }
+            "check" => {
+                let pfile = opt_value(&args, "--passwd", DEFAULT_PASSWD);
+                let sfile = opt_value(&args, "--shadow", DEFAULT_SHADOW);
+                let passwd = acct::parse_passwd(&read(&pfile)?).map_err(|e| e.to_string())?;
+                let shadow = acct::parse_shadow(&read(&sfile)?).map_err(|e| e.to_string())?;
+                let problems = acct::check_consistency(&passwd, &shadow);
+                if problems.is_empty() {
+                    println!(
+                        "ok: {} passwd, {} shadow entries consistent",
+                        passwd.len(),
+                        shadow.len()
+                    );
+                } else {
+                    print_lines(problems.into_iter());
+                    return Err("inconsistencies found".into());
                 }
             }
-            _ => usage(),
-        },
-        "event" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, subject) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(s)) => (i.clone(), s.clone()),
-                    _ => usage(),
-                };
-                let detail = rest.get(3).cloned().unwrap_or_default();
-                let timestamp = match rest.get(4) {
-                    Some(t) => match t.parse::<u64>() {
-                        Ok(v) => v,
-                        Err(_) => return fail(format!("invalid timestamp: {t}")),
-                    },
-                    None => now(),
-                };
-                match store.add_event(Event {
-                    id,
-                    subject,
-                    detail,
-                    timestamp,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
-                }
-            }
-            Some("list") => {
-                for e in store.events() {
-                    println!("{}\t{}\t{}\t{}", e.id, e.subject, e.timestamp, e.detail);
-                }
-            }
-            _ => usage(),
-        },
-        "stats" => {
-            println!("shadows: {}", store.shadow_count());
-            println!("events: {}", store.event_count());
+            other => return Err(format!("unknown command: {other}")),
         }
-        _ => usage(),
-    }
-
-    if dirty {
-        if let Err(e) = store.save_to(&path) {
-            return fail(format!("cannot save {}: {e}", path.display()));
+        Ok(())
+    })();
+    match result {
+        Ok(()) => {}
+        Err(e) => {
+            eprintln!("sigmaos-etc-shadow: {e}");
+            if e.starts_with("unknown command") {
+                usage();
+            }
+            exit(1);
         }
     }
-    ExitCode::SUCCESS
 }

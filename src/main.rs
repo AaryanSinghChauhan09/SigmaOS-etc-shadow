@@ -34,6 +34,10 @@ fn usage() -> ! {
     eprintln!("  get <user>                show one shadow entry (hash masked)");
     eprintln!("  gshadow                   list gshadow entries (hashes masked)");
     eprintln!("  check                     consistency check vs /etc/passwd");
+    eprintln!("  passwd <user> <hash>      set password hash (! locks, * no-login)");
+    eprintln!("  age <user> [min max warn inactive expire]  set aging (days, -1 clears)");
+    eprintln!("  lock <user>               lock password (!)");
+    eprintln!("  unlock <user>             unlock !hash form (bare ! unrecoverable)");
     exit(2);
 }
 
@@ -109,6 +113,50 @@ fn main() {
                     print_lines(problems.into_iter());
                     return Err("inconsistencies found".into());
                 }
+            }
+            "passwd" => {
+                let user = args.get(1).ok_or("usage: passwd <user> <hash>")?;
+                let hash = args.get(2).ok_or("usage: passwd <user> <hash>")?;
+                let file = opt_value(&args, "--shadow", DEFAULT_SHADOW);
+                etc_shadow::ShadowStore::new(&file).set_password_hash(user, hash)?;
+                println!("{user}: password hash updated");
+            }
+            "age" => {
+                let user = args
+                    .get(1)
+                    .ok_or("usage: age <user> [min max warn inactive expire]")?;
+                let nums: Vec<i64> = args[2..]
+                    .iter()
+                    .take_while(|a| !a.starts_with("--"))
+                    .map(|a| a.parse::<i64>())
+                    .collect::<Result<_, _>>()
+                    .map_err(|_| "aging fields must be integers".to_string())?;
+                if nums.len() > 5 {
+                    return Err("at most 5 aging fields".into());
+                }
+                let mut it = nums.into_iter();
+                let file = opt_value(&args, "--shadow", DEFAULT_SHADOW);
+                etc_shadow::ShadowStore::new(&file).set_aging(
+                    user,
+                    it.next(),
+                    it.next(),
+                    it.next(),
+                    it.next(),
+                    it.next(),
+                )?;
+                println!("{user}: aging updated");
+            }
+            "lock" => {
+                let user = args.get(1).ok_or("usage: lock <user>")?;
+                let file = opt_value(&args, "--shadow", DEFAULT_SHADOW);
+                etc_shadow::ShadowStore::new(&file).lock(user)?;
+                println!("{user}: locked");
+            }
+            "unlock" => {
+                let user = args.get(1).ok_or("usage: unlock <user>")?;
+                let file = opt_value(&args, "--shadow", DEFAULT_SHADOW);
+                etc_shadow::ShadowStore::new(&file).unlock(user)?;
+                println!("{user}: unlocked");
             }
             other => return Err(format!("unknown command: {other}")),
         }

@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! sigmaos-etc-shadow — inspect and validate /etc/shadow and
 //! /etc/gshadow (Debian shadow password databases).
 

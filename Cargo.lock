@@ -5,6 +5,7 @@ version = 4
 [[package]]
 name = "SigmaOS-etc-passwd"
 version = "0.1.0"
+source = "git+https://github.com/AaryanSinghChauhan09/SigmaOS-etc-passwd.git?rev=7246dd5c063e0a5dc3016300ebf475c41c5bcff9#7246dd5c063e0a5dc3016300ebf475c41c5bcff9"
 
 [[package]]
 name = "SigmaOS-etc-shadow"

@@ -10,4 +10,4 @@ name = "etc_shadow"
 path = "src/lib.rs"
 
 [dependencies]
-etc_passwd = { path = "../SigmaOS-etc-passwd", package = "SigmaOS-etc-passwd" }
+etc_passwd = { git = "https://github.com/AaryanSinghChauhan09/SigmaOS-etc-passwd.git", rev = "7246dd5c063e0a5dc3016300ebf475c41c5bcff9", package = "SigmaOS-etc-passwd" }

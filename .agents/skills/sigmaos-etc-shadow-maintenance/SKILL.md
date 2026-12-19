@@ -1,6 +1,6 @@
 ---
 name: sigmaos-etc-shadow-maintenance
-description: Maintain SigmaOS-etc-shadow (system): etc shadow
+description: "Maintain SigmaOS-etc-shadow (system): etc shadow"
 ---
 
 # SigmaOS-etc-shadow Maintenance & Parity Skill

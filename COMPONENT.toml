@@ -7,7 +7,7 @@ description = "/etc/shadow password-aging management"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-etc-shadow"]
 depends_on = []
 
 [maturity]

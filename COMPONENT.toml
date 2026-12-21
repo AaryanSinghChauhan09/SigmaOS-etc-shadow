@@ -3,7 +3,7 @@ name = "SigmaOS-etc-shadow"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "SigmaOS-etc-shadow — User Management component for SigmaOS."
+description = "/etc/shadow password-aging management"
 upstream = []
 
 [contract]

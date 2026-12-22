@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** etc shadow
+- **Description:** /etc/shadow password-aging management
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-etc-shadow` · Version `0.1.0` · Kind `user_management` · Category `User Management`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

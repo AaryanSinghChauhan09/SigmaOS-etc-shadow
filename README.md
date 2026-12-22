@@ -1,6 +1,6 @@
 # SigmaOS-etc-shadow
 
-- **Description:** SigmaOS-etc-shadow — User Management component for SigmaOS.
+- **Description:** /etc/shadow password-aging management
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~548 non-empty LOC
 - **Tests:** `tests/` present

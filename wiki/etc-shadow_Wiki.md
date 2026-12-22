@@ -4,7 +4,7 @@ etc shadow
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-etc-shadow`
 - **Maturity:** Implemented
 - **Language:** rust
 
